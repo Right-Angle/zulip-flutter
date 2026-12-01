@@ -53,7 +53,10 @@ jobs:
         } > android/release-keystore.properties
 
     - name: Build signed APK
-      run: flutter build apk -Psigned
+      # Retried once: package:sqlite3's build hook downloads a prebuilt
+      # libsqlite3 from GitHub, and a corrupted download (seen Dec 2026)
+      # fails its hash check.  The hook re-downloads on the next attempt.
+      run: flutter build apk -Psigned || flutter build apk -Psigned
 
     - name: Publish GitHub release with APK
       env:

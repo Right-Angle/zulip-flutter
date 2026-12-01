@@ -3,8 +3,10 @@ name: Upstream sync
 # upstream zulip/zulip-flutter main. If the rebase is clean and
 # analyze+tests pass, force-push, tag <version>-raN, and push the tag —
 # which triggers the Release workflow. Fully automatic update + release.
-# On rebase conflicts or failing checks, nothing is pushed and an issue
-# is opened for manual attention (see the runbook's manual path).
+# On rebase conflicts, failing checks, or any other failure, nothing is
+# pushed and a Pushover alert is sent for manual attention (see the
+# runbook's manual path). Needs secrets PUSHOVER_APP_TOKEN and
+# PUSHOVER_USER_KEY. (Not GitHub issues: they're disabled on this repo.)
 #
 # The 2-month cadence keeps repo activity well inside GitHub's 60-day
 # window, so this schedule never gets auto-disabled.
@@ -48,15 +50,13 @@ jobs:
 
     - name: Rebase onto upstream/main
       if: steps.fetch.outputs.behind == 'true'
-      env:
-        GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
       run: |
         if ! git rebase upstream/main; then
+          commit=$(git log -1 --format='%h %s' REBASE_HEAD)
+          files=$(git diff --name-only --diff-filter=U | paste -sd ' ' -)
           git rebase --abort
-          gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "Upstream sync: rebase conflict ($(date -u +%Y-%m-%d))" \
-            --body "Automatic rebase of rightangle-chat onto upstream/main hit conflicts. Run the manual rebase path in docs/rightangle/self-hosted-fcm.md."
-          echo "Rebase conflicted; issue opened." >&2
+          echo "FAIL_REASON=Rebase conflict applying \"$commit\" in: $files. Run the manual rebase path in docs/rightangle/self-hosted-fcm.md." >> "$GITHUB_ENV"
+          echo "Rebase conflicted." >&2
           exit 1
         fi
 
@@ -73,15 +73,10 @@ jobs:
 
     - name: Analyze and test
       if: steps.fetch.outputs.behind == 'true'
-      env:
-        GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
       run: |
-        flutter pub get
-        if ! { flutter analyze --no-pub && flutter test --no-pub; }; then
-          gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "Upstream sync: checks failed after rebase ($(date -u +%Y-%m-%d))" \
-            --body "Rebase onto upstream/main was clean, but flutter analyze/test failed. Nothing was pushed. Investigate per docs/rightangle/self-hosted-fcm.md."
-          echo "Checks failed; issue opened." >&2
+        if ! { flutter pub get && flutter analyze --no-pub && flutter test --no-pub; }; then
+          echo "FAIL_REASON=Rebase onto upstream/main was clean, but flutter pub get/analyze/test failed. Investigate per docs/rightangle/self-hosted-fcm.md." >> "$GITHUB_ENV"
+          echo "Checks failed." >&2
           exit 1
         fi
 
@@ -96,3 +91,19 @@ jobs:
         git tag "$tag"
         git push origin "$tag"
         echo "Pushed $tag; Release workflow will build and publish it."
+
+    - name: Alert via Pushover
+      if: failure()
+      env:
+        PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
+        PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        curl -sS --fail-with-body https://api.pushover.net/1/messages.json \
+          --form-string "token=$PUSHOVER_APP_TOKEN" \
+          --form-string "user=$PUSHOVER_USER_KEY" \
+          --form-string "priority=0" \
+          --form-string "title=Chat: upstream sync failed" \
+          --form-string "message=${FAIL_REASON:-The sync job failed at an unexpected step (an expired SYNC_TOKEN is a likely cause).} Nothing was released." \
+          --form-string "url=$RUN_URL" \
+          --form-string "url_title=Open the failed run"

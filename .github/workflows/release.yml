@@ -8,6 +8,7 @@ name: Release
 # Requires two repository Actions secrets:
 #   ANDROID_KEYSTORE_BASE64   — base64 of android/release.keystore
 #   ANDROID_KEYSTORE_PASSWORD — its store/key password
+# and, for the failure alert, PUSHOVER_APP_TOKEN and PUSHOVER_USER_KEY.
 
 on:
   push:
@@ -71,3 +72,19 @@ jobs:
           --repo "$GITHUB_REPOSITORY" \
           --title "Chat $GITHUB_REF_NAME" \
           --notes-file notes.md
+
+    - name: Alert via Pushover
+      if: failure()
+      env:
+        PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
+        PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        curl -sS --fail-with-body https://api.pushover.net/1/messages.json \
+          --form-string "token=$PUSHOVER_APP_TOKEN" \
+          --form-string "user=$PUSHOVER_USER_KEY" \
+          --form-string "priority=0" \
+          --form-string "title=Chat: release $GITHUB_REF_NAME failed" \
+          --form-string "message=Building or publishing the signed APK for $GITHUB_REF_NAME failed. No release was published." \
+          --form-string "url=$RUN_URL" \
+          --form-string "url_title=Open the failed run"

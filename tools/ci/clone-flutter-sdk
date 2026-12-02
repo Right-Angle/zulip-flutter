@@ -5,10 +5,22 @@ this_dir=${BASH_SOURCE[0]%/*}
 
 # shellcheck source=tools/lib/clone-flutter-sdk.sh
 . "${this_dir}"/../lib/clone-flutter-sdk.sh
+# shellcheck source=tools/lib/deps.sh
+. "${this_dir}"/../lib/deps.sh
 
 
 flutter_tree=~/flutter
 
 clone_flutter_sdk "$flutter_tree"
+
+# RA-fork: pin to the Flutter commit named in pubspec.yaml, not latest
+# main. Our CI and release builds then use the Flutter that upstream
+# tested (and generated lib/generated/l10n/ with), so a newer Flutter
+# can't break a scheduled sync or release.
+flutter_commit=
+pubspec_flutter_version
+git -C "$flutter_tree" reset --hard "$flutter_commit"
+TZ=UTC git -C "$flutter_tree" log -1 \
+    --format='Pinned to: %h | %ci | %s' --date=iso8601-local
 
 echo "$flutter_tree"/bin >> "$GITHUB_PATH"

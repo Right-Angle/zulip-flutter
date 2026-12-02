@@ -135,8 +135,8 @@ versions it was taken from).
 ## 📱 Client (fork) upgrade playbook
 
 **Routine path — fully automatic.** The `Upstream sync` workflow
-(`.github/workflows/upstream-sync.yml`) runs on the 1st of every odd
-month (Jan/Mar/May/…, and on demand from the Actions tab):
+(`.github/workflows/upstream-sync.yml`) runs on the 1st of every
+month (and on demand from the Actions tab):
 
 - rebases `rightangle-chat` onto upstream `main` (history stays linear —
   no merge commits);
@@ -164,7 +164,7 @@ naming an unexpected step).
 Trade-off to know: a green run ships automatically. Devices don't
 auto-update (installs are manual), so a bad release is recovered by
 tagging a fixed one. Watch the repo (Watch → Custom → Releases) to get
-an email whenever a release lands. The 2-month cadence also keeps the
+an email whenever a release lands. The monthly cadence also keeps the
 scheduled workflow inside GitHub's 60-day activity window, so it can't
 be auto-disabled.
 
@@ -185,6 +185,9 @@ git rebase <upstream-tag-or-main> rightangle-chat
 #   lib/widgets/login.dart                (preset URL + logo — RA-fork)
 #   pubspec.yaml                          (login PNG asset — RA-fork)
 #   docs/rightangle/                      (this doc)
+#   android/app/lint.xml                  (monochrome icon-size lint exemption)
+#   tools/ci/clone-flutter-sdk            (pin CI to pubspec's Flutter commit)
+#   .github/workflows/{release,upstream-sync}.yml
 flutter analyze --no-pub && flutter test --no-pub
 # then tag and push — CI builds and publishes the signed release
 # (see "Distribution" below)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- RA-fork: our monochrome launcher-icon files are adaptive-icon
+         layers, which are 108dp per the adaptive-icon spec.  Lint
+         doesn't recognize the "_monochrome" suffix as a layer, and
+         expects a 48dp legacy launcher icon. -->
+    <issue id="IconExpectedSize">
+        <ignore regexp="ic_launcher_monochrome\.webp" />
+    </issue>
+</lint>
